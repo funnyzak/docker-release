@@ -143,6 +143,10 @@ Query 模式可直接将 Token 放在 GitHub Payload URL 中，也可使用 `git
 | `after_build` | 归档成功后的步骤，字段与 steps 相同，默认空数组 |
 | `runtime` | 可选，同容器常驻服务，见下节 |
 | `timeout_seconds` | 整个任务上限，包含检出、构建、归档和后续步骤，默认 1800 秒 |
+| `git_fetch_timeout_seconds` | 拉取目标提交的超时，默认 1200 秒 |
+| `git_local_timeout_seconds` | Git 初始化、添加远端、检出各自的超时，默认每条命令 60 秒 |
+| `git_fetch_depth` | 拉取目标提交的历史深度，默认 1；设为 0 可获取该提交的完整祖先历史 |
+| `artifact_timeout_seconds` | 单个产物打包或运行时解包的超时，默认每次 300 秒 |
 | `queue_limit` | 最多等待任务数，不含当前运行任务，默认 20 |
 | `keep_runs` | 保留最近结束任务数，默认 20；额外保护运行版本及 latest-success |
 | `keep_days` | 已结束任务保留天数，默认 0（关闭）；与次数限制同时生效，任一超限即可清理 |
@@ -150,9 +154,13 @@ Query 模式可直接将 Token 放在 GitHub Payload URL 中，也可使用 `git
 | `max_log_bytes` | 每个任务命令日志上限，默认 10 MiB；超过后继续构建但省略日志 |
 | `notifications` | 按事件覆盖通知开关、标题、正文、Apprise tag |
 
+任务总超时、Git、产物、队列、保留策略、缓存和日志上限均可在 `.env` 中用同名大写环境变量覆盖，例如 `TIMEOUT_SECONDS=3600` 设置任务总超时，`GIT_FETCH_TIMEOUT_SECONDS=1500` 设置拉取超时。`QUEUE_LIMIT`、`KEEP_RUNS` 和 `MAX_LOG_BYTES` 填写正整数，日志上限以字节计。`KEEP_DAYS` 和 `CACHE_MAX_MB` 可设为 0，分别关闭按天清理和缓存大小限制。
+
+变量未设置或留空时，先读取 `pipeline.json`，缺省时使用表中默认值。超时填写正整数秒，实际执行仍受任务剩余时间限制。修改 `.env` 后执行 `docker compose up -d` 重建容器并应用新值。
+
 步骤失败即停止。`sh -e` 不会检测管道前段的失败，必要命令请拆成独立步骤；需要 Bash 语义时显式调用 `bash /config/build.sh`。所有命令都必须以前台方式结束，不用 `nohup ... &` 启动长期进程。
 
-配置、凭据或环境变量修改后重启容器。等待任务只持久化提交身份，重启后使用当前挂载配置执行；修改步骤前应先排空队列。数据卷绑定 project 和 repository，更换仓库时必须使用新卷。
+修改挂载的配置或凭据后重启容器。等待任务只持久化提交身份，重启后使用当前挂载配置执行；修改步骤前应先排空队列。数据卷绑定 project 和 repository，更换仓库时必须使用新卷。
 
 ### 适配项目目录
 
@@ -205,6 +213,8 @@ Query 模式可直接将 Token 放在 GitHub Payload URL 中，也可使用 `git
 | `healthcheck_url` | 必填，本容器 loopback HTTP(S) 地址，收到 2xx 才算就绪 |
 | `start_timeout_seconds` | 启动就绪上限，默认 60 秒，受任务剩余时间限制 |
 | `stop_timeout_seconds` | 先发 TERM，超过上限发 KILL，默认 20 秒 |
+
+配置了 `runtime` 时，可在 `.env` 中用 `RUNTIME_START_TIMEOUT_SECONDS` 和 `RUNTIME_STOP_TIMEOUT_SECONDS` 分别覆盖启动和停止超时。取值为正整数秒。变量未设置或留空时使用 `pipeline.json` 的对应字段，字段缺省时使用表中默认值。
 
 恢复旧版本允许另用一次启动超时，优先恢复服务。若恢复失败，日志会明确记录 `runtime.rollback_failed`，容器健康状态异常；需要检查业务配置或再次触发构建。
 

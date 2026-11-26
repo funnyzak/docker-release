@@ -97,7 +97,7 @@ export class Runtime {
     const archive = path.join(job.artifact_dir, `${this.config.artifact}.tar.gz`);
     try {
       fs.mkdirSync(directory);
-      await runner.command('tar', ['-xzf', archive, '-C', directory, '--no-same-owner'], dataDir, 300, job);
+      await runner.command('tar', ['-xzf', archive, '-C', directory, '--no-same-owner'], dataDir, runner.config.artifact_timeout_seconds, job);
       runner.checkDeadline();
       replaced = true;
       this.switching = true;

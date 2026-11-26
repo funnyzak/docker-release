@@ -178,10 +178,13 @@ export class Runner {
       job.step = 'checkout';
       atomicJson(jobFile(job.id), job);
       fs.mkdirSync(workspace);
-      await this.command('git', ['init', '--quiet', workspace], dataDir, 60, job);
-      await this.command('git', ['remote', 'add', 'origin', this.config.repository], workspace, 60, job);
-      await this.command('git', ['fetch', '--no-tags', '--depth=1', 'origin', job.sha], workspace, 300, job);
-      await this.command('git', ['checkout', '--detach', job.sha], workspace, 60, job);
+      await this.command('git', ['init', '--quiet', workspace], dataDir, this.config.git_local_timeout_seconds, job);
+      await this.command('git', ['remote', 'add', 'origin', this.config.repository], workspace, this.config.git_local_timeout_seconds, job);
+      const depth = this.config.git_fetch_depth;
+      const fetchArgs = ['fetch', '--no-tags'];
+      if (depth > 0) fetchArgs.push(`--depth=${depth}`);
+      await this.command('git', [...fetchArgs, 'origin', job.sha], workspace, this.config.git_fetch_timeout_seconds, job);
+      await this.command('git', ['checkout', '--detach', job.sha], workspace, this.config.git_local_timeout_seconds, job);
       // Fail closed if the Git server cannot fetch this exact SHA; never fall back to branch HEAD.
       this.event(job, 'checkout.succeeded');
       const env = { BUILD_ID: job.id, BUILD_SHA: job.sha, BUILD_REF: job.ref, BUILD_PROJECT: this.config.project,
@@ -203,7 +206,7 @@ export class Runner {
         const stat = fs.statSync(source);
         if ((stat.isFile() && stat.size === 0) || (stat.isDirectory() && fs.readdirSync(source).length === 0)) throw new Error(`Empty artifact: ${artifact.name}`);
         const archive = path.join(output, `${artifact.name}.tar.gz`);
-        await this.command('tar', ['-czf', archive, '-C', workspace, '--', artifact.path], workspace, 300, job);
+        await this.command('tar', ['-czf', archive, '-C', workspace, '--', artifact.path], workspace, this.config.artifact_timeout_seconds, job);
         const hash = createHash('sha256');
         for await (const chunk of fs.createReadStream(archive)) { this.checkDeadline(); hash.update(chunk); }
         manifest.artifacts.push({ name: path.basename(archive), sha256: hash.digest('hex'), bytes: fs.statSync(archive).size });

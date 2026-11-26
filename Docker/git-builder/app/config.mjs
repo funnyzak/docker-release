@@ -16,6 +16,19 @@ function relative(value) {
 }
 function positive(value) { return Number.isInteger(value) && value > 0; }
 
+function applyLimits(config, limits, prefix = '') {
+  for (const [key, [fallback, min, max = Number.MAX_SAFE_INTEGER]] of Object.entries(limits)) {
+    const envKey = prefix + key.toUpperCase();
+    const raw = process.env[envKey];
+    const fromEnv = raw !== undefined && raw !== '';
+    const label = fromEnv ? envKey : key;
+    if (fromEnv) requireValue(/^\d+$/.test(raw), `Invalid ${label}`);
+    const value = fromEnv ? Number(raw) : (config[key] ?? fallback);
+    requireValue(Number.isInteger(value) && value >= min && value <= max, `Invalid ${label}`);
+    config[key] = value;
+  }
+}
+
 export function readConfig() {
   const c = JSON.parse(fs.readFileSync(process.env.CONFIG_FILE || '/config/pipeline.json', 'utf8'));
   c.repository = process.env.GIT_REPO_URL || c.repository;
@@ -26,14 +39,21 @@ export function readConfig() {
   c.provider ??= 'generic';
   requireValue(['generic', 'github'].includes(c.provider), 'provider must be generic or github');
   requireValue(Array.isArray(c.refs) && c.refs.length > 0 && c.refs.every(r => typeof r === 'string' && /^refs\/(heads|tags)\//.test(r)), 'refs must contain full Git refs');
-  c.queue_limit ??= 20;
-  c.timeout_seconds ??= 1800;
-  c.keep_runs ??= 20;
-  c.keep_days ??= 0;
-  c.cache_max_mb ??= 0;
-  for (const key of ['keep_days', 'cache_max_mb']) requireValue(Number.isSafeInteger(c[key]) && c[key] >= 0, `Invalid ${key}`);
-  c.max_log_bytes ??= 10485760;
-  for (const key of ['queue_limit', 'timeout_seconds', 'keep_runs', 'max_log_bytes']) requireValue(positive(c[key]), `Invalid ${key}`);
+  // Node timers accept at most a signed 32-bit delay in milliseconds.
+  const maxTimeoutSeconds = Math.floor(0x7fffffff / 1000);
+  const limits = {
+    timeout_seconds: [1800, 1, maxTimeoutSeconds],
+    git_fetch_timeout_seconds: [1200, 1, maxTimeoutSeconds],
+    git_local_timeout_seconds: [60, 1, maxTimeoutSeconds],
+    git_fetch_depth: [1, 0, 0x7fffffff],
+    artifact_timeout_seconds: [300, 1, maxTimeoutSeconds],
+    queue_limit: [20, 1],
+    keep_runs: [20, 1],
+    keep_days: [0, 0],
+    cache_max_mb: [0, 0],
+    max_log_bytes: [10485760, 1],
+  };
+  applyLimits(c, limits);
   c.after_build ??= [];
   requireValue(Array.isArray(c.steps) && c.steps.length > 0 && Array.isArray(c.after_build), 'steps must be nonempty; after_build must be an array');
   for (const step of [...c.steps, ...c.after_build]) {
@@ -61,9 +81,10 @@ export function readConfig() {
     requireValue(typeof r.run === 'string' && r.run.trim().length > 0, 'Runtime run is required');
     const url = new URL(r.healthcheck_url);
     requireValue(['http:', 'https:'].includes(url.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Runtime health URL must be loopback HTTP(S)');
-    r.start_timeout_seconds ??= 60;
-    r.stop_timeout_seconds ??= 20;
-    requireValue(positive(r.start_timeout_seconds) && positive(r.stop_timeout_seconds), 'Invalid runtime timeout');
+    applyLimits(r, {
+      start_timeout_seconds: [60, 1, maxTimeoutSeconds],
+      stop_timeout_seconds: [20, 1, maxTimeoutSeconds],
+    }, 'RUNTIME_');
   }
   for (const [event, rule] of Object.entries(c.notifications)) {
     requireValue(events.includes(event), `Unknown notification event: ${event}`);
