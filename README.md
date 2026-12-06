@@ -167,8 +167,9 @@ This project is licensed under the [MIT License](https://github.com/funnyzak/doc
 The release probe validates upstream tags and distinguishes Docker Hub HTTP 200
 (existing) from 404 (new); other HTTP failures stop the probe rather than silently
 skipping a release. Run `bash .github/scripts/tests/check-release-test.sh` before
-changing it. Snell `latest` follows the reviewed stable allowlist in
-`Docker/snell-server/stable-release.json`; Beta releases must use explicit tags.
+changing it. Snell `latest` follows the explicitly approved version and platforms in
+`Docker/snell-server/latest-release.json`. The current target is Snell v6.0.0
+(upstream Beta). Use **Publish Snell Latest** to rebuild and publish both tags.
 Run `bash .github/scripts/tests/check-snell-latest-test.sh` when changing this policy.
 
 GitHub may disable scheduled workflows in inactive public repositories. Check the

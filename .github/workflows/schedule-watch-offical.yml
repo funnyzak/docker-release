@@ -23,10 +23,9 @@ jobs:
     uses: ./.github/workflows/check-offical-release.yml
     with:
       image_name: snell-server
-      # Review upstream release notes before updating the stable allowlist.
-      # Numeric version strings alone do not identify Beta releases.
-      get_official_version_command: 'jq -er .version Docker/snell-server/stable-release.json'
-      build_platforms: 'linux/amd64,linux/arm64,linux/arm/v7,linux/386'
+      # Only publish versions explicitly approved for the Snell latest tag.
+      get_official_version_command: 'jq -er .version Docker/snell-server/latest-release.json'
+      build_platforms: 'linux/amd64,linux/arm64,linux/386'
       is_latest_tag: true
     secrets: inherit
 

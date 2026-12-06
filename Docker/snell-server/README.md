@@ -9,25 +9,22 @@ Snell Server is a lean encrypted proxy protocol. It is designed to be simple, li
 
 ## Release channels
 
-`latest` tracks the reviewed stable **5.0.1** release, supporting `linux/amd64`,
-`linux/arm64`, `linux/arm/v7` and `linux/386`. The explicit `6.0.0` tag is retained
-for opt-in testing: [upstream release notes](https://kb.nssurge.com/surge-knowledge-base/zh/release-notes/snell)
-currently describe v6 as **Beta**. Its image supports amd64, arm64 and 386 only.
+`latest` is configured to track **6.0.0** on Docker Hub and GHCR. Surge
+[lists v6 as Beta](https://kb.nssurge.com/surge-knowledge-base/zh/release-notes/snell).
+The v6 image supports `linux/amd64`, `linux/arm64` and `linux/386`.
+Pin `5.0.1` for `linux/arm/v7` or for deployments using Snell v4/v5 clients.
 
-Do not infer stability from a numeric download filename. The scheduled job uses
-`stable-release.json`, not the first download link. Update that allowlist only
-after reviewing upstream release status, available architectures and image smoke
-tests. The shared release workflow refuses to publish Snell `latest` with an
-unreviewed VERSION. Stable channel promotion uses the **Promote Snell Stable**
-manual workflow to copy the exact reviewed digest in Docker Hub and GHCR; it does
-not rebuild or modify the version tag. Update the Dockerfile default and scheduled
-platform list together when changing the stable version.
+Run **Publish Snell Latest** to build the approved source, test startup and
+credential handling, and publish `6.0.0` and `latest` from the same build.
+The workflow verifies both tags against the published digest in each registry.
+For future releases, review the upstream notes and supported platforms before
+updating `latest-release.json`, the Dockerfile and the Snell workflow platforms.
 
-Moving `latest` from v6 Beta back to v5 changes the protocol generation. Existing
-containers are not changed automatically. Before recreating a container, check
-client settings; upstream documents v5 compatibility with v4 clients. Users who
-need v6 must explicitly pin `6.0.0`. Recreate/restart is required to use a newly
-pulled image.
+Before recreating an existing v5 container with v6, update the client to
+`version=6`, remove any `obfs` settings and keep the same PSK on both sides.
+Pull the image and recreate the container to activate the upgrade.
+The existing TCP port mapping is sufficient for v6, including UDP-over-TCP relay.
+Surge removed the v5 QUIC Proxy Mode in v6.
 
 ## Credential handling
 
@@ -42,8 +39,7 @@ that is unsuitable.
 
 Existing logs and previously published images are not retroactively cleaned.
 Rotate any PSK that was exposed outside its intended administrators. After pulling
-a repaired image, recreate the container to activate the fix. The explicit v6
-Beta `6.0.0` image has not been republished by this stable-channel repair.
+a rebuilt image, recreate the container to activate the fix.
 
 Regression test (build a local image first):
 
@@ -114,7 +110,7 @@ services:
 
 ```ini
 [Proxy]
-Proxy = snell, 1.2.3.4, 6333, psk=RANDOM_KEY_HERE, version=4
+Proxy = snell, 1.2.3.4, 6333, psk=RANDOM_KEY_HERE, version=6
 ```
 
 ## Reference

@@ -188,6 +188,10 @@ jobs:
           if [ -z "$BUILD_PLATFORMS" ]; then
             BUILD_PLATFORMS="linux/amd64"
           fi
+          SNELL_LATEST=""
+          if [[ "$DOCKER_IMAGE_NAME" == snell-server ]]; then
+            SNELL_LATEST=$(jq -er '.version' Docker/snell-server/latest-release.json)
+          fi
 
           {
             echo "IMAGE_NAME=${{ github.actor }}/$DOCKER_IMAGE_NAME"
@@ -198,7 +202,12 @@ jobs:
             echo "BUILD_PLATFORMS=$BUILD_PLATFORMS"
             echo "PUSH_TO_ALIYUNCS=${{ github.event.inputs.push_to_aliyuncs || inputs.push_to_aliyuncs || 'false' }}"
             echo "TAG_SUFFIX=$TAG_SUFFIX"
-            echo IMAGE_TAG_LIST=$(echo ${DOKCER_IMAGE_TAGS} | jq -R -s --arg suffix "$TAG_SUFFIX" 'split(",") | map(gsub("\\s"; "") | select(length>0)) | map(if $suffix == "" then . elif . == "latest" then $suffix else . + "-" + $suffix end) | {tag: .}' -c)
+            echo IMAGE_TAG_LIST=$(printf '%s' "$DOKCER_IMAGE_TAGS" | jq -Rc --arg suffix "$TAG_SUFFIX" --arg approved "$SNELL_LATEST" '
+              split(",") | map(gsub("\\s"; "") | select(length>0))
+              | if $approved != "" and $suffix == "" and index("latest") != null
+                then map(select(. != $approved)) else . end
+              | map(if $suffix == "" then . elif . == "latest" then $suffix else . + "-" + $suffix end)
+              | {tag: .}')
             echo "BUILD_FILE=${{ steps.determine-context.outputs.BUILD_CONTEXT }}/${{ github.event.inputs.docker_file_name || inputs.docker_file_name || 'Dockerfile' }}"
           } >> $GITHUB_OUTPUT
         
@@ -279,6 +288,10 @@ jobs:
             TAGS="registry.cn-beijing.aliyuncs.com/${{ needs.setup.outputs.ALIYUNCS_IMAGE_NAME }}:${DOCKER_TAG}
           ${TAGS}"
           fi
+          if [[ "${{ needs.setup.outputs.DOCKER_HUB_IMAGE_NAME }}" == */snell-server && "$DOCKER_TAG" == latest ]]; then
+            approved=$(jq -er '.version' Docker/snell-server/latest-release.json)
+            TAGS="$TAGS"$'\n'$(printf '%s\n' "$TAGS" | sed "s/:latest$/:${approved}/")
+          fi
           echo "BUILD_TAGS<<EOF" >> $GITHUB_OUTPUT
           echo "${TAGS}" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
@@ -290,7 +303,7 @@ jobs:
             echo "BUILD_ARGS_$i=${build_args[$i-1]:-}" >> $GITHUB_OUTPUT
           done
       
-      - name: Guard Snell stable latest
+      - name: Guard Snell latest
         env:
           IMAGE_NAME: ${{ needs.setup.outputs.DOCKER_HUB_IMAGE_NAME }}
           DOCKER_TAG: ${{ steps.build_vars_format.outputs.DOCKER_TAG }}
@@ -319,6 +332,7 @@ jobs:
           BUILD_ARGS: ${{ steps.build_vars_format.outputs.BUILD_ARGS }}
           BUILD_FILE: ${{ needs.setup.outputs.BUILD_FILE }}
           BUILD_CONTEXT: ${{ needs.setup.outputs.BUILD_CONTEXT }}
+          DOCKER_TAG: ${{ steps.build_vars_format.outputs.DOCKER_TAG }}
         run: |
           set -euo pipefail
           IFS=',' read -r -a values <<< "$BUILD_ARGS"
@@ -327,9 +341,15 @@ jobs:
             if [ -n "$value" ]; then args+=(--build-arg "$value"); fi
           done
           docker build --platform linux/amd64 "${args[@]}" -f "$BUILD_FILE" -t snell-release-smoke "$BUILD_CONTEXT"
+          if [[ "$DOCKER_TAG" == latest ]]; then
+            approved=$(jq -er '.version' Docker/snell-server/latest-release.json)
+            output=$(docker run --rm --entrypoint /opt/snell-server/snell-server snell-release-smoke --version 2>&1)
+            grep -F "snell-server v$approved " <<< "$output"
+          fi
           bash Docker/snell-server/tests/entrypoint-test.sh snell-release-smoke linux/amd64
 
       - name: Docker build and push
+        id: publish
         uses: docker/build-push-action@v6
         with:
           context: ${{ needs.setup.outputs.BUILD_CONTEXT }}
@@ -345,6 +365,22 @@ jobs:
             ${{ steps.build_vars_format.outputs.BUILD_ARGS_5 }}
             ${{ steps.build_vars_format.outputs.BUILD_ARGS_6 }}
             ${{ steps.build_vars_format.outputs.BUILD_ARGS_7 }}
+
+      - name: Verify published Snell tags
+        if: endsWith(needs.setup.outputs.DOCKER_HUB_IMAGE_NAME, '/snell-server') && steps.build_vars_format.outputs.DOCKER_TAG == 'latest'
+        env:
+          TAGS: ${{ steps.build_vars_format.outputs.BUILD_TAGS }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test -n "$DIGEST"
+          while IFS= read -r tag; do
+            actual=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}')
+            if [[ "$actual" != "$DIGEST" ]]; then
+              echo "Unexpected digest for $tag: $actual (expected $DIGEST)" >&2
+              exit 1
+            fi
+          done <<< "$TAGS"
 
       - name: Send Apprise Notification
         run: |
