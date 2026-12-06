@@ -43,7 +43,11 @@ on:
       get_official_version_command:
         type: string
         description: 'Command to get the official version, e.g. curl -s https://nginx.org/en/download.html | grep -oP "nginx-\K[0-9.]+(?=</a>)" | head -n 1'
-        required: true
+        required: false
+      upstream_version:
+        type: string
+        description: 'Upstream version already resolved by the calling workflow'
+        required: false
       build_context:
         description: 'Docker build context, default is current directory, e.g. ./Docker/hello'
         required: false
@@ -84,6 +88,7 @@ jobs:
       - name: Check upstream release and Docker Hub tag
         id: get-latest-release
         env:
+          UPSTREAM_VERSION: ${{ inputs.upstream_version }}
           VERSION_COMMAND: ${{ github.event.inputs.get_official_version_command || inputs.get_official_version_command }}
           IMAGE_NAME: ${{ github.event.inputs.image_name || inputs.image_name }}
           IS_LATEST_TAG: ${{ github.event.inputs.is_latest_tag || inputs.is_latest_tag }}

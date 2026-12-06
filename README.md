@@ -19,7 +19,6 @@
 
 ### 📱 Applications & Services
 
-- [**AI Goofish Monitor**](https://github.com/funnyzak/docker-release/tree/main/Docker/ai-goofish-monitor): AI-powered marketplace monitoring service for Goofish (闲鱼)
 - [**FFmpeg Service**](https://github.com/funnyzak/docker-release/tree/main/Docker/ffmpeg-service): Media processing microservice with HTTP API
 - [**One-API**](https://github.com/funnyzak/docker-release/tree/main/Docker/one-api): Unified OpenAI API format for all LLM providers
 - [**WeRead Bot**](https://github.com/funnyzak/docker-release/tree/main/Docker/weread-bot): Intelligent WeChat Read automation bot
@@ -66,7 +65,6 @@
 
 | Image | Tag | Size | Pulls |
 |---|---|---|---|
-| [AI Goofish Monitor](https://github.com/funnyzak/docker-release/tree/main/Docker/ai-goofish-monitor/README.md) | [![Docker Tag](https://img.shields.io/docker/v/funnyzak/ai-goofish-monitor?sort=semver&style=flat-square)](https://hub.docker.com/r/funnyzak/ai-goofish-monitor) | [![Docker Image Size](https://img.shields.io/docker/image-size/funnyzak/ai-goofish-monitor)](https://hub.docker.com/r/funnyzak/ai-goofish-monitor) | [![Docker Pulls](https://img.shields.io/docker/pulls/funnyzak/ai-goofish-monitor.svg?style=flat-square)](https://hub.docker.com/r/funnyzak/ai-goofish-monitor) |
 | [FFmpeg Service](https://github.com/funnyzak/docker-release/tree/main/Docker/ffmpeg-service/README.md) | [![Docker Tag](https://img.shields.io/docker/v/funnyzak/ffmpeg-service?sort=semver&style=flat-square)](https://hub.docker.com/r/funnyzak/ffmpeg-service) | [![Docker Image Size](https://img.shields.io/docker/image-size/funnyzak/ffmpeg-service)](https://hub.docker.com/r/funnyzak/ffmpeg-service) | [![Docker Pulls](https://img.shields.io/docker/pulls/funnyzak/ffmpeg-service.svg?style=flat-square)](https://hub.docker.com/r/funnyzak/ffmpeg-service) |
 | [WeRead Bot](https://github.com/funnyzak/docker-release/tree/main/Docker/weread-bot/README.md) | [![Docker Tag](https://img.shields.io/docker/v/funnyzak/weread-bot?sort=semver&style=flat-square)](https://hub.docker.com/r/funnyzak/weread-bot) | [![Docker Image Size](https://img.shields.io/docker/image-size/funnyzak/weread-bot)](https://hub.docker.com/r/funnyzak/weread-bot) | [![Docker Pulls](https://img.shields.io/docker/pulls/funnyzak/weread-bot.svg?style=flat-square)](https://hub.docker.com/r/funnyzak/weread-bot) |
 | [Nginx](https://github.com/funnyzak/docker-release/tree/main/Docker/nginx/README.md) | [![Docker Tag](https://img.shields.io/docker/v/funnyzak/nginx?sort=semver&style=flat-square)](https://hub.docker.com/r/funnyzak/nginx) | [![Docker Image Size](https://img.shields.io/docker/image-size/funnyzak/nginx)](https://hub.docker.com/r/funnyzak/nginx) | [![Docker Pulls](https://img.shields.io/docker/pulls/funnyzak/nginx.svg?style=flat-square)](https://hub.docker.com/r/funnyzak/nginx) |
@@ -128,6 +126,8 @@ Each service includes comprehensive documentation in its respective README.md fi
 - **Configuration**: Environment variables and settings
 - **Usage Examples**: Docker run and Docker Compose samples
 
+AI Goofish Monitor uses the upstream image `ghcr.io/usagi-org/ai-goofish:latest`. See the [official Docker deployment guide](https://github.com/Usagi-org/ai-goofish-monitor/blob/master/docs/DEPLOY_DOCKER.md).
+
 ## Build Directory
 
 All Docker images are built from the `./Docker/` directory structure. Each service has its own subdirectory containing:
@@ -139,7 +139,6 @@ All Docker images are built from the `./Docker/` directory structure. Each servi
 
 ### Key Directories
 
-- `./Docker/ai-goofish-monitor/`: AI-powered marketplace monitoring
 - `./Docker/ffmpeg-service/`: Media processing microservice
 - `./Docker/nginx/`: Secure Nginx with additional modules
 - `./Docker/openjdk/`: Eclipse Temurin Java runtime

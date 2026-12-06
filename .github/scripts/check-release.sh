@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# VERSION_COMMAND is repository-maintained code, not an untrusted external response.
-version=$(bash -eo pipefail -c "$VERSION_COMMAND")
+version=${UPSTREAM_VERSION:-}
+if [[ -z "$version" ]]; then
+  # VERSION_COMMAND is repository-maintained code.
+  version=$(bash -eo pipefail -c "${VERSION_COMMAND:?Set UPSTREAM_VERSION or VERSION_COMMAND}")
+fi
 if [[ -z "$version" || "$version" == null || "$version" == no-tags ]]; then
   echo 'No upstream release available.' >&2
   echo 'is_new_release_version=false' >> "$GITHUB_OUTPUT"

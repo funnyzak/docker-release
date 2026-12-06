@@ -89,17 +89,6 @@ jobs:
       build_platforms: 'linux/amd64,linux/arm64,linux/arm/v6,linux/arm/v7,linux/s390x,linux/ppc64le,linux/riscv64'
     secrets: inherit
 
-  watch_ai_goofish_monitor_release:
-
-    uses: ./.github/workflows/check-offical-release.yml
-    with:
-      image_name: ai-goofish-monitor
-      build_context: './Docker/ai-goofish-monitor'
-      get_official_version_command: 'curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 https://api.github.com/repos/funnyzak/ai-goofish-monitor/releases/latest | jq -r ".tag_name // \"no-tags\""'
-      is_latest_tag: true
-      build_platforms: 'linux/amd64,linux/arm64'
-    secrets: inherit
-
   watch_nezha_dashboard_release:
     uses: ./.github/workflows/check-offical-release.yml
     with:
@@ -147,11 +136,32 @@ jobs:
       build_platforms: 'linux/amd64,linux/arm64,linux/arm/v7,linux/arm64/v8,linux/ppc64le'
     secrets: inherit
 
+  check_canal_version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Fetch latest Canal release
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(curl -fsS --retry 3 --connect-timeout 15 --max-time 60 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/alibaba/canal/releases/latest |
+            jq -er '.tag_name | capture("^canal-(?<version>[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})\\z").version')
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
   canal_adapter_release:
+    needs: check_canal_version
     uses: ./.github/workflows/check-offical-release.yml
     with:
       build_context: './Docker/canal/canal-adapter'
-      get_official_version_command: "curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 https://api.github.com/repos/alibaba/canal/releases/latest | jq -r \".tag_name\" | sed 's/^canal-//'"
+      upstream_version: ${{ needs.check_canal_version.outputs.version }}
       image_name: canal-adapter
       is_latest_tag: false
       build_args: CANAL_NAME=adapter
@@ -159,10 +169,11 @@ jobs:
     secrets: inherit
 
   canal_admin_release:
+    needs: check_canal_version
     uses: ./.github/workflows/check-offical-release.yml
     with:
       build_context: './Docker/canal/canal-adapter'
-      get_official_version_command: "curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 https://api.github.com/repos/alibaba/canal/releases/latest | jq -r \".tag_name\" | sed 's/^canal-//'"
+      upstream_version: ${{ needs.check_canal_version.outputs.version }}
       image_name: canal-admin
       is_latest_tag: false
       build_args: CANAL_NAME=admin
@@ -170,10 +181,11 @@ jobs:
     secrets: inherit
 
   canal_deployer_release:
+    needs: check_canal_version
     uses: ./.github/workflows/check-offical-release.yml
     with:
       build_context: './Docker/canal/canal-adapter'
-      get_official_version_command: "curl -fsSL --retry 3 --connect-timeout 15 --max-time 60 https://api.github.com/repos/alibaba/canal/releases/latest | jq -r \".tag_name\" | sed 's/^canal-//'"
+      upstream_version: ${{ needs.check_canal_version.outputs.version }}
       image_name: canal-deployer
       is_latest_tag: false
       build_args: CANAL_NAME=deployer

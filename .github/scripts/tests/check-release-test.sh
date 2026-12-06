@@ -27,4 +27,9 @@ if run 'printf 1.2.3' 500; then exit 1; fi
 if run 'false | cat' 200; then exit 1; fi
 if run 'printf "bad tag"' 404; then exit 1; fi
 if run 'printf "1.2.3\ninjected=value"' 404; then exit 1; fi
+UPSTREAM_VERSION=1.1.8 IS_LATEST_TAG=false run 'exit 99' 404
+grep -qx 'is_new_release_version=true' "$GITHUB_OUTPUT"
+grep -qx 'docker_tags=1.1.8' "$GITHUB_OUTPUT"
+if UPSTREAM_VERSION=$'1.1.8\ninjected=value' run '' 404; then exit 1; fi
+if run '' 404; then exit 1; fi
 echo 'PASS: release probe cases'

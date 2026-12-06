@@ -18,7 +18,6 @@ on:
           - git-sync
           - ffmpeg-service
           - weread-bot
-          - ai-goofish-monitor
           - cron
           - vcards
           - certimate
@@ -353,17 +352,6 @@ jobs:
     with:
       build_context: './Docker/mtranserver'
       docker_image_name: mtranserver
-      docker_tags: ${{ github.event.inputs.docker_tags }}
-      build_args: ${{ github.event.inputs.build_args }}
-      build_platforms: ${{ github.event.inputs.build_platforms || 'linux/amd64,linux/arm64' }}
-    secrets: inherit
-
-  ai_goofish_monitor_release:
-    if: ${{ github.event.inputs.choice_service == 'ai-goofish-monitor' }}
-    uses: ./.github/workflows/release.yml
-    with:
-      build_context: './Docker/ai-goofish-monitor'
-      docker_image_name: ai-goofish-monitor
       docker_tags: ${{ github.event.inputs.docker_tags }}
       build_args: ${{ github.event.inputs.build_args }}
       build_platforms: ${{ github.event.inputs.build_platforms || 'linux/amd64,linux/arm64' }}
