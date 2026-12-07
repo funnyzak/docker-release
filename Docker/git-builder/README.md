@@ -26,7 +26,7 @@ Dockerfile 面向 `linux/amd64`（x64）和 `linux/arm64`（ARM64）。发布流
 
 | Java | 版本 tag | 浮动 tag |
 | --- | --- | --- |
-| 17（默认） | `1.0.0` | `latest` |
+| 17（默认） | `1.0.1` | `latest` |
 | 8 | `1.0.0-java8` | `java8` |
 | 11 | `1.0.0-java11` | `java11` |
 | 25 | `1.0.0-java25` | `java25` |
@@ -59,7 +59,7 @@ docker compose logs --tail=100 git-builder
 HOST_PORT=9001 docker compose -p builder-example up -d --build
 ```
 
-默认 Compose 使用 `funnyzak/git-builder:1.0.0`（Java 17）。使用镜像仓库中已发布的版本时，设置 `GIT_BUILDER_IMAGE`，例如 `funnyzak/git-builder:1.0.0-java8`，再运行 `docker compose pull && docker compose up -d --no-build`。使用源码构建时运行 `docker compose up -d --build`，通过 `JAVA_VERSION=8|11|17|25` 选择内置 JDK。
+默认 Compose 使用 `funnyzak/git-builder:1.0.1`（Java 17）。使用镜像仓库中已发布的版本时，设置 `GIT_BUILDER_IMAGE`，例如 `funnyzak/git-builder:1.0.0-java8`，再运行 `docker compose pull && docker compose up -d --no-build`。使用源码构建时运行 `docker compose up -d --build`，通过 `JAVA_VERSION=8|11|17|25` 选择内置 JDK。
 
 ## Webhook 与认证
 
@@ -161,6 +161,12 @@ Query 模式可直接将 Token 放在 GitHub Payload URL 中，也可使用 `git
 步骤失败即停止。`sh -e` 不会检测管道前段的失败，必要命令请拆成独立步骤；需要 Bash 语义时显式调用 `bash /config/build.sh`。所有命令都必须以前台方式结束，不用 `nohup ... &` 启动长期进程。
 
 修改挂载的配置或凭据后重启容器。等待任务只持久化提交身份，重启后使用当前挂载配置执行；修改步骤前应先排空队列。数据卷绑定 project 和 repository，更换仓库时必须使用新卷。
+
+### 共享 Git 检出缓存
+
+从 `1.0.1` 起，可将同一仓库的多个 builder 挂载到同一个由 UID 1000 可写的宿主机目录，并设置 `GIT_CHECKOUT_CACHE_DIR` 为容器内挂载路径。缓存按远端仓库和拉取深度分开，首次拉取后只增量获取新提交缺少的对象。并发构建共用一次拉取，各自在自己的工作目录按 webhook 指定 SHA 检出。未设置时沿用直接拉取。不要把 builder 的整个 `/data` 卷共用。
+
+共享 Git 缓存独立于 Maven、npm、pnpm 的 `cache_max_mb` 配额。暂停使用该目录的所有 builder 后，可移走该缓存目录，下一次构建会重新下载。
 
 ### 适配项目目录
 
@@ -295,13 +301,13 @@ HTTPS 仓库通过只读挂载的 `.netrc` 或受信任 Git credential helper �
 
 ## 清理逻辑验证
 
-在仓库根目录执行（使用 Node.js 内置测试，不需要额外依赖）：
+在 Linux 上从仓库根目录执行以下测试，测试使用 Node.js、Git 和 `flock`。
 
 ```sh
-node --test Docker/git-builder/tests/cleanup.test.mjs
+node --test Docker/git-builder/tests/*.test.mjs
 ```
 
-测试仅在仓库 `tmp/` 下创建隔离数据，验证过期与数量限制、运行版本保护、缓存重置、符号链接边界和清理失败重试。
+测试仅在仓库 `tmp/` 下创建隔离数据，验证过期与数量限制、运行版本保护、缓存重置、符号链接边界、清理失败重试，以及并发 Git 缓存、增量检出、回退和缺失提交。
 
 ## 存储清理
 

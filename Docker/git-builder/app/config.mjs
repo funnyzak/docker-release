@@ -54,6 +54,8 @@ export function readConfig() {
     max_log_bytes: [10485760, 1],
   };
   applyLimits(c, limits);
+  c.git_checkout_cache_dir = process.env.GIT_CHECKOUT_CACHE_DIR || '';
+  requireValue(!c.git_checkout_cache_dir || path.isAbsolute(c.git_checkout_cache_dir), 'GIT_CHECKOUT_CACHE_DIR must be absolute');
   c.after_build ??= [];
   requireValue(Array.isArray(c.steps) && c.steps.length > 0 && Array.isArray(c.after_build), 'steps must be nonempty; after_build must be an array');
   for (const step of [...c.steps, ...c.after_build]) {

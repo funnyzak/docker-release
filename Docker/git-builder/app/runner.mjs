@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { dataDir, atomicJson, jobFile, jobs } from './config.mjs';
 
 const secrets = Object.entries(process.env)
@@ -181,9 +182,16 @@ export class Runner {
       await this.command('git', ['init', '--quiet', workspace], dataDir, this.config.git_local_timeout_seconds, job);
       await this.command('git', ['remote', 'add', 'origin', this.config.repository], workspace, this.config.git_local_timeout_seconds, job);
       const depth = this.config.git_fetch_depth;
-      const fetchArgs = ['fetch', '--no-tags'];
-      if (depth > 0) fetchArgs.push(`--depth=${depth}`);
-      await this.command('git', [...fetchArgs, 'origin', job.sha], workspace, this.config.git_fetch_timeout_seconds, job);
+      if (this.config.git_checkout_cache_dir) {
+        const key = createHash('sha256').update(JSON.stringify([this.config.repository, depth])).digest('hex');
+        const cache = path.join(this.config.git_checkout_cache_dir, key);
+        const script = fileURLToPath(new URL('./git-checkout-cache.sh', import.meta.url));
+        await this.command('/bin/sh', [script, cache, String(depth), job.sha], workspace, this.config.git_fetch_timeout_seconds, job);
+      } else {
+        const fetchArgs = ['fetch', '--no-tags'];
+        if (depth > 0) fetchArgs.push(`--depth=${depth}`);
+        await this.command('git', [...fetchArgs, 'origin', job.sha], workspace, this.config.git_fetch_timeout_seconds, job);
+      }
       await this.command('git', ['checkout', '--detach', job.sha], workspace, this.config.git_local_timeout_seconds, job);
       // Fail closed if the Git server cannot fetch this exact SHA; never fall back to branch HEAD.
       this.event(job, 'checkout.succeeded');

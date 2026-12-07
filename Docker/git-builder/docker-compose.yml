@@ -1,6 +1,6 @@
 services:
   git-builder:
-    image: ${GIT_BUILDER_IMAGE:-funnyzak/git-builder:1.0.0}
+    image: ${GIT_BUILDER_IMAGE:-funnyzak/git-builder:1.0.1}
     build:
       context: .
       args:
@@ -21,6 +21,7 @@ services:
       GIT_FETCH_TIMEOUT_SECONDS: ${GIT_FETCH_TIMEOUT_SECONDS:-}
       GIT_LOCAL_TIMEOUT_SECONDS: ${GIT_LOCAL_TIMEOUT_SECONDS:-}
       GIT_FETCH_DEPTH: ${GIT_FETCH_DEPTH:-}
+      GIT_CHECKOUT_CACHE_DIR: ${GIT_CHECKOUT_CACHE_DIR:-}
       ARTIFACT_TIMEOUT_SECONDS: ${ARTIFACT_TIMEOUT_SECONDS:-}
       QUEUE_LIMIT: ${QUEUE_LIMIT:-}
       KEEP_RUNS: ${KEEP_RUNS:-}
