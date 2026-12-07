@@ -275,7 +275,7 @@ jobs:
               VERSION_TAG="${DOCKER_TAG%-"$TAG_SUFFIX"}"
             fi
           fi
-          if [[ $BUILD_ARGS != *"VERSION="* ]] && [[ $VERSION_TAG != "latest" ]] && [[ $VERSION_TAG != "dev" ]] && [[ $VERSION_TAG != "main" ]] && [[ $VERSION_TAG != "nightly" ]]; then
+          if [[ ",$BUILD_ARGS," != *",VERSION="* ]] && [[ $VERSION_TAG != "latest" ]] && [[ $VERSION_TAG != "dev" ]] && [[ $VERSION_TAG != "main" ]] && [[ $VERSION_TAG != "nightly" ]]; then
             BUILD_ARGS="VERSION=${VERSION_TAG},$BUILD_ARGS"
           fi
           echo "BUILD_ARGS: $BUILD_ARGS"
